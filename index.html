@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Projectile Lab — เครื่องจำลองการเคลื่อนที่แบบโพรเจกไทล์</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Thai"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            lab: {
+              950: '#070b14',
+              900: '#0d1322',
+              850: '#131b2e',
+              800: '#1a253c',
+              700: '#273552',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070b14;
+      color: #e2e8f0;
+      font-family: 'IBM Plex Sans Thai', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Custom Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      margin-top: -7px;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #7dd3fc;
+    }
+    input[type="range"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1322;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #273552;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38bdf8;
+    }
+
+    .glass-panel {
+      background: rgba(13, 19, 34, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.55);
+    }
+
+    .grid-bg {
+      background-image: 
+        linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col grid-bg selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Navigation / Lab Header -->
+  <header class="sticky top-0 z-30 glass-panel border-b border-slate-800/80 px-4 py-3 sm:px-6">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border border-sky-400/30 flex items-center justify-center shadow-lg shadow-sky-500/10">
+          <svg class="w-6 h-6 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 19c4-11 11-14 18-6M17 13h4v-4" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">PROJECTILE LAB</h1>
+            <span class="px-2 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30">v2.4 Telemetry</span>
+          </div>
+          <p class="text-xs text-slate-400">ห้องปฏิบัติการจำลองการเคลื่อนที่แบบวิถีโค้งและพลศาสตร์</p>
+        </div>
+      </div>
+
+      <!-- Top Action Controls -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Challenge Mode Toggle -->
+        <button id="challengeToggleBtn" type="button" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border transition-all duration-200 bg-slate-900/90 border-slate-700 text-slate-300 hover:border-amber-400/50 hover:text-amber-300">
+          <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="4" />
+            <path stroke-linecap="round" d="M12 3v2m0 14v2M3 12h2m14 0h2" />
+          </svg>
+          <span>โหมดท้าทาย</span>
+          <span id="challengeBadge" class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-slate-800 text-slate-400">OFF</span>
+        </button>
+
+        <!-- Sound Mute Toggle -->
+        <button id="soundToggleBtn" type="button" title="เปิด/ปิดเสียงเอฟเฟกต์" class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-300 hover:text-sky-400 hover:border-sky-500/40 transition-all">
+          <svg id="soundOnIcon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="soundOffIcon" class="w-4 h-4 hidden text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-5 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    
+    <!-- Left Column: Canvas Viewport & Telemetry -->
+    <section class="lg:col-span-8 flex flex-col gap-4">
+      
+      <!-- Challenge Banner (Visible when Challenge Mode is active) -->
+      <div id="challengeBanner" class="hidden glass-panel rounded-2xl p-3.5 sm:px-5 border-amber-500/40 bg-gradient-to-r from-amber-500/10 via-slate-900/90 to-slate-900/90 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 font-bold">
+            🎯
+          </div>
+          <div>
+            <div class="text-xs sm:text-sm font-semibold text-amber-300">ภารกิจยิงเข้าเป้า: <span id="targetCoordsLabel" class="font-mono text-white">X = 0.0 m, Y = 0.0 m</span></div>
+            <p class="text-xs text-slate-400">ปรับมุมยิงและความเร็วต้นให้ลูกโพรเจกไทล์ผ่านห่วงเป้าหมายสีทอง</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 ml-auto">
+          <div class="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-center">
+            <div class="text-[10px] text-slate-400 uppercase">ยิงเข้าเป้า</div>
+            <div id="statHits" class="text-sm font-mono font-bold text-emerald-400">0</div>
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-center">
+            <div class="text-[10px] text-slate-400 uppercase">ต่อเนื่อง (Streak)</div>
+            <div id="statStreak" class="text-sm font-mono font-bold text-amber-400">0</div>
+          </div>
+          <button id="newTargetBtn" type="button" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 text-xs font-medium transition-all">
+            สุ่มเป้าใหม่
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Simulation Canvas Container -->
+      <div class="relative glass-panel rounded-2xl overflow-hidden border border-slate-800 shadow-2xl flex flex-col">
+        <!-- Canvas Top Overlay Status Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-950/75 border-b border-slate-800/80 text-xs">
+          <div class="flex items-center gap-4">
+            <span class="flex items-center gap-1.5 text-slate-300">
+              <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="statusText" class="font-medium">พร้อมปล่อยวัตถุ</span>
+            </span>
+            <span class="hidden sm:inline-block text-slate-600">|</span>
+            <span class="font-mono text-slate-400">Scale: <span id="canvasScaleLabel" class="text-slate-200">10 m/grid</span></span>
+          </div>
+
+          <!-- Vector Legend -->
+          <div class="flex items-center gap-3 font-mono text-[11px]">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none text-slate-300 hover:text-white">
+              <input id="showVectorsCheck" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-sky-500 focus:ring-0" />
+              <span>แสดงเวกเตอร์:</span>
+            </label>
+            <span class="flex items-center gap-1 text-emerald-400"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span>Vx</span>
+            <span class="flex items-center gap-1 text-rose-400"><span class="w-2.5 h-0.5 bg-rose-400 inline-block"></span>Vy</span>
+            <span class="flex items-center gap-1 text-sky-400"><span class="w-2.5 h-0.5 bg-sky-400 inline-block"></span>V รวม</span>
+          </div>
+        </div>
+
+        <!-- Responsive Canvas Wrapper -->
+        <div id="canvasContainer" class="relative w-full h-[360px] sm:h-[440px] lg:h-[490px] bg-[#060a12] select-none">
+          <canvas id="simCanvas" class="block w-full h-full"></canvas>
+
+          <!-- Floating Feedback Toast inside Canvas -->
+          <div id="canvasToast" class="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-slate-900/95 border border-sky-400/50 text-xs sm:text-sm font-medium text-white shadow-xl opacity-0 transition-all duration-300 transform -translate-y-2">
+            ข้อความแจ้งเตือน
+          </div>
+
+          <!-- Quick Launch / Reset Floating Controls (Bottom Right of Canvas) -->
+          <div class="absolute bottom-3 right-3 flex items-center gap-2">
+            <button id="pauseBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-medium backdrop-blur transition-all">
+              พักชั่วคราว
+            </button>
+            <button id="clearTrailsBtn" type="button" title="ล้างเส้นเปรียบเทียบทั้งหมด" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 text-xs font-medium backdrop-blur transition-all">
+              ล้างเส้นกราฟ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Real-time Telemetry Readout Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <!-- Max Height -->
+        <div class="glass-panel rounded-2xl p-3.5 border border-slate-800/90 hover:border-sky-500/30 transition-colors">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs text-slate-400">ความสูงสูงสุด (H<sub>max</sub>)</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300">Y-PEAK</span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="telemetryMaxH" class="text-xl sm:text-2xl font-mono font-bold text-white">0.00</span>
+            <span class="text-xs font-mono text-slate-400">m</span>
+          </div>
+        </div>
+
+        <!-- Horizontal Range -->
+        <div class="glass-panel rounded-2xl p-3.5 border border-slate-800/90 hover:border-sky-500/30 transition-colors">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs text-slate-400">ระยะตกไกลสุด (R)</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">RANGE</span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="telemetryRange" class="text-xl sm:text-2xl font-mono font-bold text-white">0.00</span>
+            <span class="text-xs font-mono text-slate-400">m</span>
+          </div>
+        </div>
+
+        <!-- Time of Flight -->
+        <div class="glass-panel rounded-2xl p-3.5 border border-slate-800/90 hover:border-sky-500/30 transition-colors">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs text-slate-400">เวลาลอยในอากาศ (T)</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">TIME</span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="telemetryTime" class="text-xl sm:text-2xl font-mono font-bold text-white">0.00</span>
+            <span class="text-xs font-mono text-slate-400">s</span>
+          </div>
+        </div>
+
+        <!-- Live Coordinates -->
+        <div class="glass-panel rounded-2xl p-3.5 border border-slate-800/90 hover:border-sky-500/30 transition-colors">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs text-slate-400">พิกัดปัจจุบัน (x, y)</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300">LIVE</span>
+          </div>
+          <div class="text-sm sm:text-base font-mono font-bold text-sky-300 truncate" id="telemetryCoords">
+            (0.0, 0.0) m
+          </div>
+        </div>
+      </div>
+
+      <!-- Expandable Physics Formulas Panel -->
+      <div class="glass-panel rounded-2xl border border-slate-800/90 overflow-hidden">
+        <button id="formulaToggleBtn" type="button" class="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-slate-800/40 transition-colors">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center font-mono text-xs font-bold text-sky-400">∑</span>
+            <div>
+              <span class="text-sm font-semibold text-white">สูตรคำนวณที่ใช้ (Physics Formulas)</span>
+              <span class="hidden sm:inline text-xs text-slate-400 ml-2">— สมการจลนศาสตร์และแรงต้านอากาศ</span>
+            </div>
+          </div>
+          <svg id="formulaChevron" class="w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+
+        <div id="formulaContent" class="hidden px-4 pb-4 pt-1 border-t border-slate-800/80 text-xs sm:text-sm text-slate-300 space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90">
+              <div class="text-xs font-semibold text-sky-400 mb-1.5">1. การแตกเวกเตอร์ความเร็วต้น</div>
+              <div class="font-mono text-xs space-y-1 text-slate-200">
+                <div>v<sub>0x</sub> = v<sub>0</sub> · cos(θ)</div>
+                <div>v<sub>0y</sub> = v<sub>0</sub> · sin(θ)</div>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5">ความเร็วแนวราบ (v<sub>x</sub>) คงที่เมื่อไม่คิดแรงต้านอากาศ ส่วนแนวดิ่ง (v<sub>y</sub>) เปลี่ยนแปลงตามความเร่งโน้มถ่วง g</p>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90">
+              <div class="text-xs font-semibold text-emerald-400 mb-1.5">2. ตำแหน่ง ณ เวลา t ใดๆ (สุญญากาศ)</div>
+              <div class="font-mono text-xs space-y-1 text-slate-200">
+                <div>x(t) = v<sub>0x</sub> · t</div>
+                <div>y(t) = y<sub>0</sub> + v<sub>0y</sub> · t − ½ · g · t²</div>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5">เมื่อเปิดโหมดแรงต้านอากาศ ระบบจะคำนวณเชิงตัวเลข (Euler/RK2) ด้วยแรงหน่วง F<sub>d</sub> = −c · v · |v|</p>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90">
+              <div class="text-xs font-semibold text-indigo-400 mb-1.5">3. จุดสูงสุดและเวลาทั้งหมด (จากพื้นราบ y<sub>0</sub>=0)</div>
+              <div class="font-mono text-xs space-y-1 text-slate-200">
+                <div>H<sub>max</sub> = (v<sub>0</sub>² · sin²(θ)) / (2g)</div>
+                <div>T<sub>total</sub> = (2 · v<sub>0</sub> · sin(θ)) / g</div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90">
+              <div class="text-xs font-semibold text-amber-400 mb-1.5">4. ระยะตกไกลสุดตามแนวระดับ (Range)</div>
+              <div class="font-mono text-xs space-y-1 text-slate-200">
+                <div>R = (v<sub>0</sub>² · sin(2θ)) / g</div>
+                <div>|V| = √(v<sub>x</sub>² + v<sub>y</sub>²)</div>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5">มุม 45° ให้ระยะไกลที่สุดเมื่อไม่มีแรงต้านอากาศและปล่อยจากระดับพื้น</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Lab Control Panel -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+      <div class="glass-panel rounded-2xl p-4 sm:p-5 border border-slate-800 flex flex-col gap-5">
+        
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-5 rounded-full bg-sky-400 inline-block"></span>
+            แผงควบคุมตัวแปรการยิง
+          </h2>
+          <span class="text-[11px] font-mono text-slate-400">PARAMETERS</span>
+        </div>
+
+        <!-- Primary Action Buttons (Fire & Reset) -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <button id="launchBtn" type="button" class="col-span-2 py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 transition-all">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+            </svg>
+            <span>ยิงโพรเจกไทล์ (SPACE)</span>
+          </button>
+          <button id="resetBtn" type="button" class="py-3 px-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-sm flex items-center justify-center gap-1.5 transition-all">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>รีเซ็ต</span>
+          </button>
+        </div>
+
+        <!-- Launch Angle Control -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="angleSlider" class="text-xs sm:text-sm font-medium text-slate-300">มุมยิง (Launch Angle θ)</label>
+            <div class="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+              <input id="angleInput" type="number" min="0" max="90" step="1" value="45" class="w-12 bg-transparent text-right font-mono text-sm font-bold text-sky-400 focus:outline-none" />
+              <span class="text-xs font-mono text-slate-400">°</span>
+            </div>
+          </div>
+          <input id="angleSlider" type="range" min="0" max="90" step="1" value="45" class="w-full" />
+          <div class="flex justify-between text-[10px] font-mono text-slate-500">
+            <span>0° (แนวราบ)</span>
+            <span>45° (ไกลสุด)</span>
+            <span>90° (แนวดิ่ง)</span>
+          </div>
+        </div>
+
+        <!-- Initial Velocity Control -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="velocitySlider" class="text-xs sm:text-sm font-medium text-slate-300">ความเร็วต้น (Initial Velocity v<sub>0</sub>)</label>
+            <div class="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+              <input id="velocityInput" type="number" min="10" max="100" step="1" value="45" class="w-12 bg-transparent text-right font-mono text-sm font-bold text-emerald-400 focus:outline-none" />
+              <span class="text-xs font-mono text-slate-400">m/s</span>
+            </div>
+          </div>
+          <input id="velocitySlider" type="range" min="10" max="100" step="1" value="45" class="w-full" />
+          <div class="flex justify-between text-[10px] font-mono text-slate-500">
+            <span>10 m/s</span>
+            <span>55 m/s</span>
+            <span>100 m/s</span>
+          </div>
+        </div>
+
+        <!-- Gravity Presets -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs sm:text-sm font-medium text-slate-300">แรงโน้มถ่วง (Gravity g)</label>
+            <span id="gravityValueLabel" class="text-xs font-mono font-bold text-amber-400">9.81 m/s²</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2" id="gravityPresets">
+            <button type="button" data-g="9.81" data-name="โลก" class="gravity-btn active px-3 py-2 rounded-xl border text-left transition-all bg-sky-500/15 border-sky-400/60 text-white">
+              <div class="text-xs font-semibold">🌍 โลก (Earth)</div>
+              <div class="text-[11px] font-mono text-sky-300">9.81 m/s²</div>
+            </button>
+            <button type="button" data-g="1.62" data-name="ดวงจันทร์" class="gravity-btn px-3 py-2 rounded-xl border text-left transition-all bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-600">
+              <div class="text-xs font-semibold">🌕 ดวงจันทร์ (Moon)</div>
+              <div class="text-[11px] font-mono text-slate-400">1.62 m/s²</div>
+            </button>
+            <button type="button" data-g="3.72" data-name="ดาวอังคาร" class="gravity-btn px-3 py-2 rounded-xl border text-left transition-all bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-600">
+              <div class="text-xs font-semibold">🔴 ดาวอังคาร (Mars)</div>
+              <div class="text-[11px] font-mono text-slate-400">3.72 m/s²</div>
+            </button>
+            <button type="button" data-g="24.79" data-name="ดาวพฤหัสบดี" class="gravity-btn px-3 py-2 rounded-xl border text-left transition-all bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-600">
+              <div class="text-xs font-semibold">🟠 ดาวพฤหัสฯ (Jupiter)</div>
+              <div class="text-[11px] font-mono text-slate-400">24.79 m/s²</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Air Resistance Toggle & Drag Slider -->
+        <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs sm:text-sm font-medium text-slate-200">แรงต้านอากาศ (Air Resistance)</div>
+              <div class="text-[11px] text-slate-400">จำลองแรงหน่วงตามความเร็ววัตถุ</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="airResistToggle" type="checkbox" class="sr-only peer" />
+              <div class="w-10 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-500"></div>
+            </label>
+          </div>
+
+          <div id="dragControlWrapper" class="space-y-1.5 opacity-45 transition-opacity">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-400">สัมประสิทธิ์แรงต้าน (Drag Coeff.)</span>
+              <span id="dragValueLabel" class="font-mono text-sky-400">0.020</span>
+            </div>
+            <input id="dragSlider" type="range" min="0.005" max="0.080" step="0.005" value="0.020" disabled class="w-full" />
+          </div>
+        </div>
+
+        <!-- Trajectory Comparison Mode -->
+        <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs sm:text-sm font-medium text-slate-200">โหมดเปรียบเทียบวิถีโค้ง</div>
+              <div class="text-[11px] text-slate-400">เก็บเส้นทางก่อนหน้าไว้เทียบค่าตัวแปร</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="compareModeToggle" type="checkbox" checked class="sr-only peer" />
+              <div class="w-10 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-500"></div>
+            </label>
+          </div>
+
+          <!-- Saved Trajectories Legend List -->
+          <div id="trailHistoryList" class="space-y-1.5 max-h-28 overflow-y-auto pr-1 text-[11px] font-mono">
+            <div class="text-slate-500 italic">ยังไม่มีเส้นทางที่บันทึกไว้ — กดยิงเพื่อเริ่มบันทึก</div>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    /**
+     * Projectile Motion & Physics Trajectory Simulator
+     * Self-contained Vanilla JS Simulation Engine, Web Audio Synthesizer & Canvas Renderer
+     */
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. WEB AUDIO API SYNTHESIZER (No external URLs)
+      // ==========================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+
+        playLaunch() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          // Pneumatic cannon thump + whoosh
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(165, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.24);
+
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.27);
+        }
+
+        playTargetHit() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6 chime
+          notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const startTime = now + i * 0.065;
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            gain.gain.setValueAtTime(0.001, startTime);
+            gain.gain.linearRampToValueAtTime(0.22, startTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.38);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(startTime);
+            osc.stop(startTime + 0.4);
+          });
+        }
+
+        playLand() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(95, now);
+          osc.frequency.exponentialRampToValueAtTime(35, now + 0.14);
+
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        }
+
+        playClick() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(620, now);
+          osc.frequency.exponentialRampToValueAtTime(320, now + 0.05);
+
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.06);
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // ==========================================
+      // 2. SIMULATION STATE & CONFIGURATION
+      // ==========================================
+      const TRAIL_COLORS = [
+        '#38bdf8', // Sky
+        '#f472b6', // Pink
+        '#a78bfa', // Violet
+        '#34d399', // Emerald
+        '#fbbf24', // Amber
+        '#fb7185'  // Rose
+      ];
+
+      const state = {
+        angleDeg: 45,
+        velocity: 45,
+        gravity: 9.81,
+        planetName: 'โลก',
+        airResistance: false,
+        dragCoeff: 0.02,
+        compareMode: true,
+        showVectors: true,
+
+        // Flight dynamics
+        isFlying: false,
+        isPaused: false,
+        time: 0,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        maxH: 0,
+        currentTrail: [],
+        savedTrails: [], // { points, color, label, maxH, range, time }
+        colorIndex: 0,
+
+        // Challenge mode
+        challengeMode: false,
+        target: { x: 120, y: 25, radius: 5.5, hitThisShot: false },
+        stats: {
+          hits: 0,
+          streak: 0
+        },
+
+        // Camera / Viewport scaling (meters to pixels)
+        pixelsPerMeter: 4.5,
+        viewMaxX: 220,
+        viewMaxY: 110,
+        particles: []
+      };
+
+      // Load Challenge Stats from LocalStorage safely
+      try {
+        const savedStats = JSON.parse(localStorage.getItem('projectile_lab_stats_v1'));
+        if (savedStats && typeof savedStats.hits === 'number') {
+          state.stats.hits = savedStats.hits;
+          state.stats.streak = savedStats.streak || 0;
+        }
+      } catch (e) {
+        // Ignore storage errors in restricted iframes
+      }
+
+      function saveStats() {
+        try {
+          localStorage.setItem('projectile_lab_stats_v1', JSON.stringify(state.stats));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      // ==========================================
+      // 3. DOM ELEMENTS REFERENCE
+      // ==========================================
+      const canvas = document.getElementById('simCanvas');
+      const ctx = canvas.getContext('2d');
+      const canvasContainer = document.getElementById('canvasContainer');
+
+      const angleSlider = document.getElementById('angleSlider');
+      const angleInput = document.getElementById('angleInput');
+      const velocitySlider = document.getElementById('velocitySlider');
+      const velocityInput = document.getElementById('velocityInput');
+      const gravityValueLabel = document.getElementById('gravityValueLabel');
+      const gravityBtns = document.querySelectorAll('.gravity-btn');
+
+      const airResistToggle = document.getElementById('airResistToggle');
+      const dragControlWrapper = document.getElementById('dragControlWrapper');
+      const dragSlider = document.getElementById('dragSlider');
+      const dragValueLabel = document.getElementById('dragValueLabel');
+
+      const compareModeToggle = document.getElementById('compareModeToggle');
+      const trailHistoryList = document.getElementById('trailHistoryList');
+      const showVectorsCheck = document.getElementById('showVectorsCheck');
+
+      const launchBtn = document.getElementById('launchBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const clearTrailsBtn = document.getElementById('clearTrailsBtn');
+
+      const telemetryMaxH = document.getElementById('telemetryMaxH');
+      const telemetryRange = document.getElementById('telemetryRange');
+      const telemetryTime = document.getElementById('telemetryTime');
+      const telemetryCoords = document.getElementById('telemetryCoords');
+
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      const canvasScaleLabel = document.getElementById('canvasScaleLabel');
+      const canvasToast = document.getElementById('canvasToast');
+
+      const challengeToggleBtn = document.getElementById('challengeToggleBtn');
+      const challengeBadge = document.getElementById('challengeBadge');
+      const challengeBanner = document.getElementById('challengeBanner');
+      const targetCoordsLabel = document.getElementById('targetCoordsLabel');
+      const statHits = document.getElementById('statHits');
+      const statStreak = document.getElementById('statStreak');
+      const newTargetBtn = document.getElementById('newTargetBtn');
+
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      const soundOnIcon = document.getElementById('soundOnIcon');
+      const soundOffIcon = document.getElementById('soundOffIcon');
+
+      const formulaToggleBtn = document.getElementById('formulaToggleBtn');
+      const formulaContent = document.getElementById('formulaContent');
+      const formulaChevron = document.getElementById('formulaChevron');
+
+      // ==========================================
+      // 4. HELPER & UI FUNCTIONS
+      // ==========================================
+      let toastTimeout = null;
+      function showToast(msg, accent = 'sky') {
+        canvasToast.textContent = msg;
+        canvasToast.className = `pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-slate-900/95 border text-xs sm:text-sm font-medium text-white shadow-xl transition-all duration-300 transform translate-y-0 opacity-100 ${
+          accent === 'amber' ? 'border-amber-400/70 text-amber-200' :
+          accent === 'emerald' ? 'border-emerald-400/70 text-emerald-200' :
+          'border-sky-400/60 text-sky-100'
+        }`;
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          canvasToast.classList.add('opacity-0', '-translate-y-2');
+          canvasToast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2600);
+      }
+
+      function updateStatus(mode) {
+        if (mode === 'flying') {
+          statusDot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-ping';
+          statusText.textContent = 'กำลังเคลื่อนที่...';
+          pauseBtn.classList.remove('hidden');
+          pauseBtn.textContent = state.isPaused ? 'เล่นต่อ' : 'พักชั่วคราว';
+        } else if (mode === 'landed') {
+          statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          statusText.textContent = 'ตกกระทบพื้นแล้ว';
+          pauseBtn.classList.add('hidden');
+        } else {
+          statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          statusText.textContent = 'พร้อมปล่อยวัตถุ';
+          pauseBtn.classList.add('hidden');
+        }
+      }
+
+      function updateTelemetry() {
+        telemetryMaxH.textContent = state.maxH.toFixed(2);
+        telemetryRange.textContent = state.x.toFixed(2);
+        telemetryTime.textContent = state.time.toFixed(2);
+        telemetryCoords.textContent = `(${state.x.toFixed(1)}, ${Math.max(0, state.y).toFixed(1)}) m`;
+      }
+
+      function updateChallengeUI() {
+        statHits.textContent = state.stats.hits;
+        statStreak.textContent = state.stats.streak;
+        targetCoordsLabel.textContent = `X = ${state.target.x.toFixed(1)} m, Y = ${state.target.y.toFixed(1)} m`;
+      }
+
+      function spawnRandomTarget() {
+        // Generate reachable target within reasonable viewport bounds
+        const minX = 45;
+        const maxX = Math.max(110, Math.min(240, state.viewMaxX * 0.82));
+        const tx = Math.round(minX + Math.random() * (maxX - minX));
+        const maxY = Math.max(25, Math.min(85, state.viewMaxY * 0.65));
+        const ty = Math.round(8 + Math.random() * (maxY - 8));
+
+        state.target.x = tx;
+        state.target.y = ty;
+        state.target.hitThisShot = false;
+        updateChallengeUI();
+        recalculateScale();
+      }
+
+      function renderTrailHistoryList() {
+        if (state.savedTrails.length === 0) {
+          trailHistoryList.innerHTML = `<div class="text-slate-500 italic">ยังไม่มีเส้นทางที่บันทึกไว้ — กดยิงเพื่อเริ่มบันทึก</div>`;
+          return;
+        }
+        trailHistoryList.innerHTML = state.savedTrails
+          .slice()
+          .reverse()
+          .map((t, idx) => {
+            const num = state.savedTrails.length - idx;
+            return `
+              <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800">
+                <div class="flex items-center gap-2 truncate">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${t.color}"></span>
+                  <span class="text-slate-200 truncate">#${num} ${t.label}</span>
+                </div>
+                <span class="text-slate-400 shrink-0 ml-2">R:${t.range.toFixed(0)}m</span>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function createExplosionParticles(x, y, color) {
+        for (let i = 0; i < 24; i++) {
+          const ang = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.3;
+          const spd = 8 + Math.random() * 22;
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 1.0,
+            color
+          });
+        }
+      }
+
+      // ==========================================
+      // 5. DYNAMIC VIEWPORT & SCALING
+      // ==========================================
+      function estimateTheoreticalBounds() {
+        const rad = (state.angleDeg * Math.PI) / 180;
+        const v0 = state.velocity;
+        const g = state.gravity;
+        const estRange = (v0 * v0 * Math.sin(2 * rad)) / g;
+        const estMaxH = (v0 * v0 * Math.pow(Math.sin(rad), 2)) / (2 * g);
+
+        let maxX = Math.max(120, estRange * 1.18, state.x * 1.12);
+        let maxY = Math.max(60, estMaxH * 1.25, state.y * 1.18);
+
+        if (state.challengeMode) {
+          maxX = Math.max(maxX, state.target.x * 1.22);
+          maxY = Math.max(maxY, state.target.y * 1.35);
+        }
+
+        state.savedTrails.forEach(tr => {
+          maxX = Math.max(maxX, tr.range * 1.15);
+          maxY = Math.max(maxY, tr.maxH * 1.22);
+        });
+
+        return { maxX, maxY };
+      }
+
+      function recalculateScale() {
+        const width = canvas.clientWidth || 600;
+        const height = canvas.clientHeight || 400;
+        const padLeft = 54;
+        const padRight = 28;
+        const padTop = 30;
+        const padBottom = 42;
+
+        const availW = Math.max(100, width - padLeft - padRight);
+        const availH = Math.max(100, height - padTop - padBottom);
+
+        const bounds = estimateTheoreticalBounds();
+        const scaleX = availW / bounds.maxX;
+        const scaleY = availH / bounds.maxY;
+
+        // Uniform aspect ratio so angles (e.g., 45 deg) look geometrically true!
+        const ppm = Math.max(0.8, Math.min(scaleX, scaleY));
+        state.pixelsPerMeter = ppm;
+        state.viewMaxX = availW / ppm;
+        state.viewMaxY = availH / ppm;
+      }
+
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvasContainer.getBoundingClientRect();
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        recalculateScale();
+      }
+
+      // ==========================================
+      // 6. PHYSICS ENGINE & SIMULATION CONTROLS
+      // ==========================================
+      function resetProjectile(keepTrails = true) {
+        state.isFlying = false;
+        state.isPaused = false;
+        state.time = 0;
+        state.x = 0;
+        state.y = 0;
+        const rad = (state.angleDeg * Math.PI) / 180;
+        state.vx = state.velocity * Math.cos(rad);
+        state.vy = state.velocity * Math.sin(rad);
+        state.maxH = 0;
+        state.currentTrail = [];
+        state.target.hitThisShot = false;
+
+        if (!keepTrails) {
+          state.savedTrails = [];
+          state.colorIndex = 0;
+          renderTrailHistoryList();
+        }
+
+        recalculateScale();
+        updateTelemetry();
+        updateStatus('ready');
+      }
+
+      function launchProjectile() {
+        if (state.isFlying && !state.isPaused) {
+          // If already flying, restart cleanly
+          resetProjectile(true);
+        }
+        sound.playLaunch();
+        const rad = (state.angleDeg * Math.PI) / 180;
+        state.time = 0;
+        state.x = 0;
+        state.y = 0.01; // Slight offset above ground so t=0 doesn't immediately trigger ground collision
+        state.vx = state.velocity * Math.cos(rad);
+        state.vy = state.velocity * Math.sin(rad);
+        state.maxH = 0;
+        state.currentTrail = [{ x: 0, y: 0 }];
+        state.isFlying = true;
+        state.isPaused = false;
+        state.target.hitThisShot = false;
+
+        recalculateScale();
+        updateStatus('flying');
+      }
+
+      function stepPhysics(dt) {
+        // Update explosion particles even when projectile is idle
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy -= 9.81 * 0.5 * dt;
+          p.life -= dt * 1.6;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        if (!state.isFlying || state.isPaused) return;
+
+        // Sub-stepping for high numerical accuracy
+        const subSteps = 8;
+        const subDt = dt / subSteps;
+
+        for (let s = 0; s < subSteps; s++) {
+          let ax = 0;
+          let ay = -state.gravity;
+
+          if (state.airResistance) {
+            const speed = Math.hypot(state.vx, state.vy);
+            // Quadratic drag: a_drag = -k * v * |v|
+            const k = state.dragCoeff * 0.05;
+            ax -= k * speed * state.vx;
+            ay -= k * speed * state.vy;
+          }
+
+          // Velocity Verlet / Semi-implicit Euler integration
+          state.vx += ax * subDt;
+          state.vy += ay * subDt;
+          state.x += state.vx * subDt;
+          state.y += state.vy * subDt;
+          state.time += subDt;
+
+          if (state.y > state.maxH) {
+            state.maxH = state.y;
+          }
+
+          // Check Challenge Target Collision
+          if (state.challengeMode && !state.target.hitThisShot) {
+            const dist = Math.hypot(state.x - state.target.x, state.y - state.target.y);
+            if (dist <= state.target.radius) {
+              state.target.hitThisShot = true;
+              state.stats.hits += 1;
+              state.stats.streak += 1;
+              saveStats();
+              updateChallengeUI();
+              sound.playTargetHit();
+              createExplosionParticles(state.target.x, state.target.y, '#fbbf24');
+              showToast(`🎯 ยิงเข้าเป้าหมายสำเร็จ! (Streak: ${state.stats.streak})`, 'amber');
+            }
+          }
+
+          // Check Ground Impact
+          if (state.y <= 0 && state.time > 0.04) {
+            // Interpolate exact ground crossing
+            state.y = 0;
+            state.isFlying = false;
+            state.currentTrail.push({ x: state.x, y: 0 });
+            sound.playLand();
+            createExplosionParticles(state.x, 0.5, '#38bdf8');
+
+            // Handle missed shot in Challenge Mode
+            if (state.challengeMode && !state.target.hitThisShot) {
+              if (state.stats.streak > 0) {
+                showToast('พลาดเป้า! รีเซ็ตสถิติต่อเนื่อง (Streak)', 'sky');
+              }
+              state.stats.streak = 0;
+              saveStats();
+              updateChallengeUI();
+            } else if (state.challengeMode && state.target.hitThisShot) {
+              // Automatically spawn next target after short delay
+              setTimeout(() => {
+                if (state.challengeMode && !state.isFlying) {
+                  spawnRandomTarget();
+                }
+              }, 1100);
+            }
+
+            // Save trail if Comparison Mode is enabled
+            if (state.compareMode) {
+              const color = TRAIL_COLORS[state.colorIndex % TRAIL_COLORS.length];
+              state.colorIndex++;
+              state.savedTrails.push({
+                points: [...state.currentTrail],
+                color,
+                label: `${state.angleDeg}° | ${state.velocity}m/s (${state.planetName}${state.airResistance ? '+ลม' : ''})`,
+                maxH: state.maxH,
+                range: state.x,
+                time: state.time
+              });
+              if (state.savedTrails.length > 6) {
+                state.savedTrails.shift();
+              }
+              renderTrailHistoryList();
+            }
+
+            updateStatus('landed');
+            break;
+          }
+        }
+
+        // Record trail point periodically
+        const lastPt = state.currentTrail[state.currentTrail.length - 1];
+        if (!lastPt || Math.hypot(state.x - lastPt.x, state.y - lastPt.y) > 0.6) {
+          state.currentTrail.push({ x: state.x, y: Math.max(0, state.y) });
+        }
+
+        // Auto-expand viewport if projectile flies beyond current view
+        if (state.x > state.viewMaxX * 0.92 || state.y > state.viewMaxY * 0.9) {
+          recalculateScale();
+        }
+
+        updateTelemetry();
+      }
+
+      // ==========================================
+      // 7. CANVAS RENDERING ENGINE
+      // ==========================================
+      function drawArrow(fromX, fromY, toX, toY, color, label) {
+        const dx = toX - fromX;
+        const dy = toY - fromY;
+        const len = Math.hypot(dx, dy);
+        if (len < 6) return;
+
+        const angle = Math.atan2(dy, dx);
+        const headLen = Math.min(10, len * 0.35);
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(fromX, fromY);
+        ctx.lineTo(toX, toY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(toX, toY);
+        ctx.lineTo(toX - headLen * Math.cos(angle - Math.PI / 6), toY - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(toX - headLen * Math.cos(angle + Math.PI / 6), toY - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+
+        if (label) {
+          ctx.font = '600 11px "JetBrains Mono", monospace';
+          ctx.fillText(label, toX + 6, toY - 4);
+        }
+        ctx.restore();
+      }
+
+      function renderCanvas() {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        const padLeft = 54;
+        const padBottom = 42;
+        const originX = padLeft;
+        const originY = h - padBottom;
+        const ppm = state.pixelsPerMeter;
+
+        // Clear background
+        ctx.fillStyle = '#060a12';
+        ctx.fillRect(0, 0, w, h);
+
+        // Determine nice grid interval in meters (5, 10, 20, 50, 100...)
+        const rawStep = 65 / ppm;
+        const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+        const norm = rawStep / mag;
+        let gridStepM = mag;
+        if (norm > 5) gridStepM = 10 * mag;
+        else if (norm > 2) gridStepM = 5 * mag;
+        else if (norm > 1) gridStepM = 2 * mag;
+
+        canvasScaleLabel.textContent = `${gridStepM} m/grid`;
+
+        // Draw Coordinate Grid & Axis Ticks
+        ctx.save();
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+
+        // Vertical grid lines (X meters)
+        for (let xm = 0; xm * ppm + originX < w - 10; xm += gridStepM) {
+          const px = originX + xm * ppm;
+          ctx.strokeStyle = xm === 0 ? 'rgba(148, 163, 184, 0.45)' : 'rgba(56, 189, 248, 0.08)';
+          ctx.lineWidth = xm === 0 ? 1.5 : 1;
+          ctx.beginPath();
+          ctx.moveTo(px, 14);
+          ctx.lineTo(px, originY);
+          ctx.stroke();
+
+          ctx.fillStyle = '#64748b';
+          ctx.fillText(`${xm}m`, px, originY + 8);
+        }
+
+        // Horizontal grid lines (Y meters)
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let ym = 0; originY - ym * ppm > 14; ym += gridStepM) {
+          const py = originY - ym * ppm;
+          ctx.strokeStyle = ym === 0 ? 'rgba(56, 189, 248, 0.45)' : 'rgba(56, 189, 248, 0.08)';
+          ctx.lineWidth = ym === 0 ? 2 : 1;
+          ctx.beginPath();
+          ctx.moveTo(originX, py);
+          ctx.lineTo(w - 10, py);
+          ctx.stroke();
+
+          if (ym > 0) {
+            ctx.fillStyle = '#64748b';
+            ctx.fillText(`${ym}m`, originX - 8, py);
+          }
+        }
+        ctx.restore();
+
+        // Draw Ground Sub-surface
+        const groundGrad = ctx.createLinearGradient(0, originY, 0, h);
+        groundGrad.addColorStop(0, 'rgba(14, 165, 233, 0.14)');
+        groundGrad.addColorStop(1, 'rgba(6, 10, 18, 0.95)');
+        ctx.fillStyle = groundGrad;
+        ctx.fillRect(originX, originY, w - originX, h - originY);
+
+        // Helper to convert meters to canvas pixels
+        const toPxX = (mx) => originX + mx * ppm;
+        const toPxY = (my) => originY - my * ppm;
+
+        // Draw Aiming Preview Guide Arc (when ready and not flying)
+        if (!state.isFlying && state.time === 0) {
+          ctx.save();
+          ctx.setLineDash([4, 6]);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          const rad = (state.angleDeg * Math.PI) / 180;
+          const vx0 = state.velocity * Math.cos(rad);
+          const vy0 = state.velocity * Math.sin(rad);
+          const tFlight = (2 * vy0) / state.gravity;
+          const steps = 40;
+          for (let i = 0; i <= steps; i++) {
+            const t = (tFlight * i) / steps;
+            const px = toPxX(vx0 * t);
+            const py = toPxY(Math.max(0, vy0 * t - 0.5 * state.gravity * t * t));
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Draw Saved Comparison Trails
+        state.savedTrails.forEach((trail) => {
+          if (trail.points.length < 2) return;
+          ctx.save();
+          ctx.strokeStyle = trail.color;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          trail.points.forEach((pt, idx) => {
+            const px = toPxX(pt.x);
+            const py = toPxY(pt.y);
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+
+          // Landing marker dot
+          const last = trail.points[trail.points.length - 1];
+          ctx.fillStyle = trail.color;
+          ctx.beginPath();
+          ctx.arc(toPxX(last.x), toPxY(last.y), 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Draw Active Flight Trail
+        if (state.currentTrail.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.8;
+          ctx.shadowColor = 'rgba(56, 189, 248, 0.55)';
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          state.currentTrail.forEach((pt, idx) => {
+            const px = toPxX(pt.x);
+            const py = toPxY(pt.y);
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Draw Challenge Target Hoop / Zone
+        if (state.challengeMode) {
+          const tx = toPxX(state.target.x);
+          const ty = toPxY(state.target.y);
+          const tr = Math.max(12, state.target.radius * ppm);
+
+          ctx.save();
+          // Outer pulsing ring
+          ctx.strokeStyle = state.target.hitThisShot ? '#34d399' : '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.shadowColor = state.target.hitThisShot ? 'rgba(52, 211, 153, 0.6)' : 'rgba(251, 191, 36, 0.6)';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Inner bullseye
+          ctx.fillStyle = state.target.hitThisShot ? 'rgba(52, 211, 153, 0.25)' : 'rgba(251, 191, 36, 0.18)';
+          ctx.beginPath();
+          ctx.arc(tx, ty, tr * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crosshair lines
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(tx - tr - 5, ty);
+          ctx.lineTo(tx + tr + 5, ty);
+          ctx.moveTo(tx, ty - tr - 5);
+          ctx.lineTo(tx, ty + tr + 5);
+          ctx.stroke();
+
+          // Target Coordinate Tag
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#fde68a';
+          ctx.font = '600 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`TARGET (${state.target.x}m, ${state.target.y}m)`, tx, ty - tr - 10);
+          ctx.restore();
+        }
+
+        // Draw Launcher Barrel at Origin (0,0)
+        ctx.save();
+        ctx.translate(originX, originY);
+        const rad = (state.angleDeg * Math.PI) / 180;
+        ctx.rotate(-rad);
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(0, -6, 28, 12, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Launcher Base Pivot
+        ctx.save();
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(originX, originY, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Draw Projectile & Live Velocity Vectors
+        const ballX = toPxX(state.x);
+        const ballY = toPxY(Math.max(0, state.y));
+
+        if (state.showVectors) {
+          const vecScale = 0.85; // Pixels per m/s for crisp arrows
+          const vxPx = state.vx * vecScale;
+          const vyPx = -state.vy * vecScale;
+
+          // Vx component (Horizontal - Emerald)
+          drawArrow(ballX, ballY, ballX + vxPx, ballY, '#34d399', `Vx:${state.vx.toFixed(0)}`);
+          // Vy component (Vertical - Rose)
+          drawArrow(ballX, ballY, ballX, ballY + vyPx, '#fb7185', `Vy:${state.vy.toFixed(0)}`);
+          // Total V resultant (Sky)
+          const totalV = Math.hypot(state.vx, state.vy);
+          drawArrow(ballX, ballY, ballX + vxPx, ballY + vyPx, '#38bdf8', `V:${totalV.toFixed(0)}`);
+        }
+
+        // Projectile Sphere
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(ballX, ballY, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(ballX, ballY, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Draw Particles
+        state.particles.forEach((p) => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(toPxX(p.x), toPxY(Math.max(0, p.y)), 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // ==========================================
+      // 8. EVENT LISTENERS & BINDINGS
+      // ==========================================
+      function syncAngle(val) {
+        const clamped = Math.max(0, Math.min(90, Number(val) || 0));
+        state.angleDeg = clamped;
+        angleSlider.value = clamped;
+        angleInput.value = clamped;
+        if (!state.isFlying) resetProjectile(true);
+      }
+
+      function syncVelocity(val) {
+        const clamped = Math.max(10, Math.min(100, Number(val) || 10));
+        state.velocity = clamped;
+        velocitySlider.value = clamped;
+        velocityInput.value = clamped;
+        if (!state.isFlying) resetProjectile(true);
+      }
+
+      angleSlider.addEventListener('input', (e) => syncAngle(e.target.value));
+      angleInput.addEventListener('change', (e) => syncAngle(e.target.value));
+
+      velocitySlider.addEventListener('input', (e) => syncVelocity(e.target.value));
+      velocityInput.addEventListener('change', (e) => syncVelocity(e.target.value));
+
+      gravityBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sound.playClick();
+          gravityBtns.forEach((b) => {
+            b.className = 'gravity-btn px-3 py-2 rounded-xl border text-left transition-all bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-600';
+            b.querySelector('div:nth-child(2)').className = 'text-[11px] font-mono text-slate-400';
+          });
+          btn.className = 'gravity-btn active px-3 py-2 rounded-xl border text-left transition-all bg-sky-500/15 border-sky-400/60 text-white';
+          btn.querySelector('div:nth-child(2)').className = 'text-[11px] font-mono text-sky-300';
+
+          state.gravity = parseFloat(btn.dataset.g);
+          state.planetName = btn.dataset.name;
+          gravityValueLabel.textContent = `${state.gravity.toFixed(2)} m/s²`;
+          if (!state.isFlying) resetProjectile(true);
+        });
+      });
+
+      airResistToggle.addEventListener('change', (e) => {
+        sound.playClick();
+        state.airResistance = e.target.checked;
+        dragSlider.disabled = !state.airResistance;
+        dragControlWrapper.classList.toggle('opacity-45', !state.airResistance);
+      });
+
+      dragSlider.addEventListener('input', (e) => {
+        state.dragCoeff = parseFloat(e.target.value);
+        dragValueLabel.textContent = state.dragCoeff.toFixed(3);
+      });
+
+      compareModeToggle.addEventListener('change', (e) => {
+        sound.playClick();
+        state.compareMode = e.target.checked;
+      });
+
+      showVectorsCheck.addEventListener('change', (e) => {
+        state.showVectors = e.target.checked;
+      });
+
+      launchBtn.addEventListener('click', launchProjectile);
+      resetBtn.addEventListener('click', () => {
+        sound.playClick();
+        resetProjectile(true);
+      });
+
+      pauseBtn.addEventListener('click', () => {
+        if (!state.isFlying) return;
+        sound.playClick();
+        state.isPaused = !state.isPaused;
+        updateStatus('flying');
+      });
+
+      clearTrailsBtn.addEventListener('click', () => {
+        sound.playClick();
+        resetProjectile(false);
+        showToast('ล้างเส้นทางเปรียบเทียบทั้งหมดแล้ว');
+      });
+
+      // Challenge Mode Toggle
+      challengeToggleBtn.addEventListener('click', () => {
+        sound.playClick();
+        state.challengeMode = !state.challengeMode;
+        if (state.challengeMode) {
+          challengeBadge.textContent = 'ON';
+          challengeBadge.className = 'px-1.5 py-0.5 text-[10px] font-mono rounded bg-amber-500/25 text-amber-300 border border-amber-400/40';
+          challengeToggleBtn.classList.add('border-amber-400/60', 'bg-amber-500/10');
+          challengeBanner.classList.remove('hidden');
+          spawnRandomTarget();
+          showToast('เปิดโหมดท้าทาย! เล็งยิงให้เข้าห่วงเป้าหมาย', 'amber');
+        } else {
+          challengeBadge.textContent = 'OFF';
+          challengeBadge.className = 'px-1.5 py-0.5 text-[10px] font-mono rounded bg-slate-800 text-slate-400';
+          challengeToggleBtn.classList.remove('border-amber-400/60', 'bg-amber-500/10');
+          challengeBanner.classList.add('hidden');
+          recalculateScale();
+        }
+      });
+
+      newTargetBtn.addEventListener('click', () => {
+        sound.playClick();
+        spawnRandomTarget();
+      });
+
+      // Sound Toggle
+      soundToggleBtn.addEventListener('click', () => {
+        sound.muted = !sound.muted;
+        soundOnIcon.classList.toggle('hidden', sound.muted);
+        soundOffIcon.classList.toggle('hidden', !sound.muted);
+        if (!sound.muted) sound.playClick();
+      });
+
+      // Expandable Formulas Accordion
+      formulaToggleBtn.addEventListener('click', () => {
+        sound.playClick();
+        const isHidden = formulaContent.classList.toggle('hidden');
+        formulaChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+      });
+
+      // Keyboard Shortcuts (Space to Launch, R to Reset)
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'number') {
+          return;
+        }
+        if (e.code === 'Space') {
+          e.preventDefault();
+          launchProjectile();
+        } else if (e.key === 'r' || e.key === 'R') {
+          sound.playClick();
+          resetProjectile(true);
+        }
+      });
+
+      // Handle Responsive Resize
+      window.addEventListener('resize', resizeCanvas);
+
+      // ==========================================
+      // 9. MAIN ANIMATION LOOP
+      // ==========================================
+      let lastTimestamp = 0;
+      function animate(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+        lastTimestamp = timestamp;
+
+        stepPhysics(dt);
+        renderCanvas();
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        updateChallengeUI();
+        resizeCanvas();
+        resetProjectile(false);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
